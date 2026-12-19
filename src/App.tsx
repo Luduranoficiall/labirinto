@@ -27,6 +27,7 @@ export default function App() {
   const [gateMsgKey, setGateMsgKey] = useState<number>(0);
   const [taglineVisible, setTaglineVisible] = useState<boolean>(false);
   const pointerDownRef = useRef<boolean>(false);
+  const engineCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hintAutoShownRef = useRef<boolean>(false);
 
   // Victory State
@@ -135,8 +136,12 @@ export default function App() {
 
     updateCanvasSize();
 
-    if (!engineRef.current) {
+    if (!engineRef.current || engineCanvasRef.current !== canvasRef.current) {
+      // The playing screen remounts its canvas after trips to the title or
+      // gallery; an engine bound to the old, detached canvas would keep
+      // drawing off-screen and leave the board black. Rebind in that case.
       engineRef.current = new GameEngine(canvasRef.current, activeMaze);
+      engineCanvasRef.current = canvasRef.current;
     } else {
       engineRef.current.setMaze(activeMaze);
     }
@@ -419,7 +424,7 @@ export default function App() {
 
           {/* Level tagline: the goal of the phase, shown at level start */}
           {taglineVisible && (
-            <div className="absolute top-36 md:top-28 inset-x-0 flex justify-center pointer-events-none z-20 px-4">
+            <div className={`absolute inset-x-0 flex justify-center pointer-events-none z-20 px-4 ${showHint ? 'top-56 md:top-48' : 'top-36 md:top-28'}`}>
               <div className="px-4 py-2 bg-slate-900/90 border border-amber-500/40 rounded-lg text-amber-200 text-sm font-semibold shadow-lg text-center">
                 {saveData.language === 'pt' ? activeMaze.taglinePt : activeMaze.taglineEn}
               </div>
