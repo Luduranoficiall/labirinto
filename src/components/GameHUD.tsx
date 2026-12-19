@@ -61,7 +61,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {/* Top Status Bar: Perimeter Clusters */}
       <div className="w-full flex items-start justify-between gap-4">
         {/* Top-Left: Maze Info */}
-        <div className="pointer-events-auto flex flex-col gap-1 max-w-xs md:max-w-md">
+        <div className="pointer-events-auto flex flex-col gap-1 max-w-xs md:max-w-md min-w-0">
           <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
             <span className="font-bold text-amber-400">
               #{String(maze.id).padStart(2, '0')} / 32
@@ -83,7 +83,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </div>
 
           <h2 className="text-lg md:text-xl font-bold tracking-tight text-white drop-shadow-sm flex items-center gap-2">
-            <span>{language === 'pt' ? maze.titlePt : maze.titleEn}</span>
+            <span className="truncate">{language === 'pt' ? maze.titlePt : maze.titleEn}</span>
             <button
               onClick={onToggleHint}
               className={`p-1 rounded transition-colors ${
@@ -104,16 +104,16 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Top-Right: Moves vs Par & Timer */}
-        <div className="pointer-events-auto flex items-center gap-3">
-          <div className="flex items-center gap-4 px-3.5 py-1.5 bg-slate-900/90 border border-slate-700/80 rounded font-mono text-xs text-slate-300 shadow-md">
+        <div className="pointer-events-auto flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-4 px-3.5 py-1.5 bg-slate-900/90 border border-slate-700/80 rounded font-mono text-xs text-slate-300 shadow-md whitespace-nowrap">
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-400 uppercase tracking-wider">{language === 'pt' ? 'Movimentos' : 'Moves'}</span>
+              <span className="text-slate-400 uppercase tracking-wider hidden sm:inline">{language === 'pt' ? 'Movimentos' : 'Moves'}</span>
               <span className="font-bold text-white tabular-nums text-sm">{moves}</span>
               <span className="text-slate-500">· {language === 'pt' ? 'ideal' : 'par'} {maze.parMoves}</span>
             </div>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-400 uppercase tracking-wider">{language === 'pt' ? 'Tempo' : 'Time'}</span>
+              <span className="text-slate-400 uppercase tracking-wider hidden sm:inline">{language === 'pt' ? 'Tempo' : 'Time'}</span>
               <span className="font-bold text-amber-400 tabular-nums">{formatTime(timeSeconds)}</span>
             </div>
           </div>

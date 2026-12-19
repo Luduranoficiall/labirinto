@@ -171,7 +171,7 @@ export default function App() {
     if (currentScreen !== 'PLAYING') return;
     const apply = () => {
       const isMobile = window.innerWidth < 768;
-      const top = isMobile ? (showHint ? 190 : 118) : 96;
+      const top = isMobile ? (showHint ? 250 : 118) : 96;
       const bottom = isMobile ? 170 : 132;
       engineRef.current?.setLayoutInsets(top, bottom);
     };
@@ -419,7 +419,7 @@ export default function App() {
 
           {/* Level tagline: the goal of the phase, shown at level start */}
           {taglineVisible && (
-            <div className="absolute top-24 md:top-28 inset-x-0 flex justify-center pointer-events-none z-20 px-4">
+            <div className="absolute top-36 md:top-28 inset-x-0 flex justify-center pointer-events-none z-20 px-4">
               <div className="px-4 py-2 bg-slate-900/90 border border-amber-500/40 rounded-lg text-amber-200 text-sm font-semibold shadow-lg text-center">
                 {saveData.language === 'pt' ? activeMaze.taglinePt : activeMaze.taglineEn}
               </div>
