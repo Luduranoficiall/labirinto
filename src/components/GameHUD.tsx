@@ -109,7 +109,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             <div className="flex items-center gap-1.5">
               <span className="text-slate-400 uppercase tracking-wider">{language === 'pt' ? 'Movimentos' : 'Moves'}</span>
               <span className="font-bold text-white tabular-nums text-sm">{moves}</span>
-              <span className="text-slate-500">/ {maze.parMoves}</span>
+              <span className="text-slate-500">· {language === 'pt' ? 'ideal' : 'par'} {maze.parMoves}</span>
             </div>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <div className="flex items-center gap-1.5">
@@ -187,7 +187,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Flat control line */}
-        <div className="text-[11px] text-slate-400 font-mono tracking-wide text-center">
+        <div className="hidden md:block text-[11px] text-slate-400 font-mono tracking-wide text-center">
           <span>WASD / Arrows {language === 'pt' ? 'Mover' : 'Move'}</span>
           <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
           <span>Space {language === 'pt' ? 'Ação' : 'Action'}</span>

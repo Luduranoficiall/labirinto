@@ -24,6 +24,10 @@ export default function App() {
   const [timeSeconds, setTimeSeconds] = useState<number>(0);
   const [showHint, setShowHint] = useState<boolean>(false);
   const [canUndo, setCanUndo] = useState<boolean>(false);
+  const [gateMsgKey, setGateMsgKey] = useState<number>(0);
+  const [taglineVisible, setTaglineVisible] = useState<boolean>(false);
+  const pointerDownRef = useRef<boolean>(false);
+  const hintAutoShownRef = useRef<boolean>(false);
 
   // Victory State
   const [victoryData, setVictoryData] = useState<{
@@ -145,23 +149,77 @@ export default function App() {
       handleVictory
     );
 
+    engineRef.current.setOnGateLocked(() => setGateMsgKey(k => k + 1));
+
     engineRef.current.start();
     setTimeSeconds(0);
     setMoves(0);
     setCanUndo(false);
     setVictoryData(null);
-    setShowHint(false);
+    // Level 1 teaches itself: open the hint once, automatically
+    setShowHint(activeMaze.id === 1 && !hintAutoShownRef.current);
+    if (activeMaze.id === 1) hintAutoShownRef.current = true;
+    setTaglineVisible(true);
 
     return () => {
       engineRef.current?.stop();
     };
   }, [currentScreen, activeMaze, handleVictory, updateCanvasSize]);
 
+  // Reserve HUD / control zones so the board never renders under them
+  useEffect(() => {
+    if (currentScreen !== 'PLAYING') return;
+    const apply = () => {
+      const isMobile = window.innerWidth < 768;
+      const top = isMobile ? (showHint ? 190 : 118) : 96;
+      const bottom = isMobile ? 170 : 132;
+      engineRef.current?.setLayoutInsets(top, bottom);
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    return () => window.removeEventListener('resize', apply);
+  }, [currentScreen, activeMaze, showHint]);
+
+  // Hide the level tagline banner after a few seconds
+  useEffect(() => {
+    if (!taglineVisible) return;
+    const t = setTimeout(() => setTaglineVisible(false), 6000);
+    return () => clearTimeout(t);
+  }, [taglineVisible, currentMazeId]);
+
+  // Hide the locked-gate message shortly after it appears
+  useEffect(() => {
+    if (gateMsgKey === 0) return;
+    const t = setTimeout(() => setGateMsgKey(0), 2600);
+    return () => clearTimeout(t);
+  }, [gateMsgKey]);
+
   // Controls Handlers
   const handleMove = useCallback((dir: Direction) => {
     if (currentScreen !== 'PLAYING' || isPaused || victoryData) return;
     engineRef.current?.tryMove(dir);
   }, [currentScreen, isPaused, victoryData]);
+
+  // Drag controls: press on the board and drag; the conductor follows the
+  // finger cell by cell through the engine's own movement rules.
+  const handlePointerDown = (e: { clientX: number; clientY: number }) => {
+    if (currentScreen !== 'PLAYING' || isPaused || victoryData) return;
+    pointerDownRef.current = true;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || !engineRef.current) return;
+    engineRef.current.dragTowards(e.clientX - rect.left, e.clientY - rect.top);
+  };
+
+  const handlePointerMove = (e: { clientX: number; clientY: number }) => {
+    if (!pointerDownRef.current) return;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || !engineRef.current) return;
+    engineRef.current.dragTowards(e.clientX - rect.left, e.clientY - rect.top);
+  };
+
+  const handlePointerUp = () => {
+    pointerDownRef.current = false;
+  };
 
   const handleAction = useCallback(() => {
     if (currentScreen !== 'PLAYING' || isPaused || victoryData) return;
@@ -352,7 +410,30 @@ export default function App() {
           <canvas
             ref={canvasRef}
             className="w-full h-full block touch-none"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerUp}
+            onPointerCancel={handlePointerUp}
           />
+
+          {/* Level tagline: the goal of the phase, shown at level start */}
+          {taglineVisible && (
+            <div className="absolute top-24 md:top-28 inset-x-0 flex justify-center pointer-events-none z-20 px-4">
+              <div className="px-4 py-2 bg-slate-900/90 border border-amber-500/40 rounded-lg text-amber-200 text-sm font-semibold shadow-lg text-center">
+                {saveData.language === 'pt' ? activeMaze.taglinePt : activeMaze.taglineEn}
+              </div>
+            </div>
+          )}
+
+          {/* Locked gate feedback: explains what is missing */}
+          {gateMsgKey > 0 && (
+            <div key={gateMsgKey} className="absolute bottom-44 inset-x-0 flex justify-center pointer-events-none z-20 px-4">
+              <div className="px-4 py-2 bg-rose-950/90 border border-rose-500/50 rounded-lg text-rose-200 text-sm font-semibold shadow-lg text-center">
+                {saveData.language === 'pt' ? 'Trancado. Pegue a chave dourada primeiro.' : 'Locked. Get the golden key first.'}
+              </div>
+            </div>
+          )}
 
           {/* Minimal Perimeter HUD */}
           <GameHUD

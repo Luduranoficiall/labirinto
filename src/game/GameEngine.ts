@@ -85,6 +85,62 @@ export class GameEngine {
     this.onVictory = onVictory;
   }
 
+  // --- Reserved layout zones (set by the UI layer so the board never
+  // renders underneath the HUD or the touch controls) ---
+  private layoutInsets = { top: 0, bottom: 0 };
+
+  public setLayoutInsets(top: number, bottom: number) {
+    this.layoutInsets = { top, bottom };
+  }
+
+  // --- Locked-gate feedback callback (UI shows the explanation) ---
+  private onGateLocked?: () => void;
+
+  public setOnGateLocked(cb: () => void) {
+    this.onGateLocked = cb;
+  }
+
+  // --- Drag support: public geometry + step-by-step movement ---
+  public getPlayerCell(): Position {
+    return { x: this.player.x, y: this.player.y };
+  }
+
+  public cellAtPoint(px: number, py: number): Position | null {
+    const cellSize = this.getCellSize();
+    if (cellSize <= 0) return null;
+    const offset = this.getGridOffset(cellSize);
+    const gx = Math.floor((px - offset.x) / cellSize);
+    const gy = Math.floor((py - offset.y) / cellSize);
+    if (gx < 0 || gx >= this.maze.width || gy < 0 || gy >= this.maze.height) return null;
+    return { x: gx, y: gy };
+  }
+
+  // Moves the conductor one cell at a time towards the cell under the
+  // finger, always through tryMove, so every game rule (walls, locked
+  // gates, pushable blocks, undo snapshots, move counting) still applies.
+  // Never teleports: if a step is blocked, the conductor stops.
+  public dragTowards(px: number, py: number): void {
+    const target = this.cellAtPoint(px, py);
+    if (!target) return;
+    const visited = new Set<string>([`${this.player.x},${this.player.y}`]);
+    let guard = 0;
+    while (guard++ < 64) {
+      const dx = target.x - this.player.x;
+      const dy = target.y - this.player.y;
+      if (dx === 0 && dy === 0) return;
+      let dir: Direction;
+      if (dy === 0 || (dx !== 0 && Math.abs(dx) >= Math.abs(dy))) {
+        dir = dx > 0 ? 'right' : 'left';
+      } else {
+        dir = dy > 0 ? 'down' : 'up';
+      }
+      if (!this.tryMove(dir)) return;
+      const key = `${this.player.x},${this.player.y}`;
+      if (visited.has(key)) return;
+      visited.add(key);
+    }
+  }
+
   public setMaze(maze: MazeConfig) {
     this.maze = maze;
     this.resetMaze();
@@ -355,6 +411,7 @@ export class GameEngine {
       if (gateItem.type === 'color_gate') {
         if (!gateItem.isOpen) {
           sounds.playBump();
+          this.onGateLocked?.();
           return false;
         }
       } else if (gateItem.type === 'gate') {
@@ -365,6 +422,7 @@ export class GameEngine {
           }
         } else if (!gateItem.isOpen) {
           sounds.playBump();
+          this.onGateLocked?.();
           return false;
         }
       }
@@ -861,20 +919,22 @@ export class GameEngine {
   }
 
   private getCellSize(): number {
-    const margin = 70;
-    const availableW = this.canvas.width - margin * 2;
-    const availableH = this.canvas.height - margin * 2;
+    const marginX = 24;
+    const marginY = 16;
+    const availableW = this.canvas.width - marginX * 2;
+    const availableH = this.canvas.height - this.layoutInsets.top - this.layoutInsets.bottom - marginY * 2;
     const sizeByW = availableW / this.maze.width;
     const sizeByH = availableH / this.maze.height;
-    return Math.floor(Math.min(sizeByW, sizeByH, 95));
+    return Math.max(10, Math.floor(Math.min(sizeByW, sizeByH, 95)));
   }
 
   private getGridOffset(cellSize: number): Position {
     const totalW = this.maze.width * cellSize;
     const totalH = this.maze.height * cellSize;
+    const freeH = this.canvas.height - this.layoutInsets.top - this.layoutInsets.bottom;
     return {
       x: Math.floor((this.canvas.width - totalW) / 2),
-      y: Math.floor((this.canvas.height - totalH) / 2)
+      y: Math.floor(this.layoutInsets.top + (freeH - totalH) / 2)
     };
   }
 
@@ -1024,6 +1084,12 @@ export class GameEngine {
     ctx.beginPath();
     ctx.arc(exitX + cellSize / 2, exitY + cellSize / 2, cellSize * 0.18, 0, Math.PI * 2);
     ctx.fill();
+    // Exit label: a first-time player must know where to go
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.font = `bold ${Math.max(9, Math.floor(cellSize * 0.17))}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('SAÍDA', exitX + cellSize / 2, exitY + cellSize * 0.82);
 
     // Walls
     const activeWalls = (this.maze.mechanicRule === 'origami_stamp' && this.player.stampSide === 'back')
