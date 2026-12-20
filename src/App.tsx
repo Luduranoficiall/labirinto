@@ -56,6 +56,14 @@ export default function App() {
 
   const activeMaze = MAZES.find(m => m.id === currentMazeId) || MAZES[0];
 
+  // Latest save data in a ref, so the victory callback below stays stable.
+  // If handleVictory depended on saveData.mazes, saving the progress would
+  // recreate the callback, re-run the engine-init effect and wipe the
+  // victory (modal never shown, maze silently restarts). Found live in the
+  // 20/12/2026 showcase sweep; see varredura-vitrine-2026-12-20/RELATORIO.md.
+  const saveDataRef = useRef(saveData);
+  saveDataRef.current = saveData;
+
   // Save to localStorage when saveData changes
   useEffect(() => {
     try {
@@ -104,9 +112,9 @@ export default function App() {
       stars = 2;
     }
 
-    const prevBestMoves = saveData.mazes[activeMaze.id]?.bestMoves;
-    const prevBestTime = saveData.mazes[activeMaze.id]?.bestTimeSeconds;
-    const prevStars = saveData.mazes[activeMaze.id]?.stars || 0;
+    const prevBestMoves = saveDataRef.current.mazes[activeMaze.id]?.bestMoves;
+    const prevBestTime = saveDataRef.current.mazes[activeMaze.id]?.bestTimeSeconds;
+    const prevStars = saveDataRef.current.mazes[activeMaze.id]?.stars || 0;
 
     const newProgress: MazeProgress = {
       completed: true,
@@ -128,7 +136,7 @@ export default function App() {
       timeSeconds: finalTime,
       stars
     });
-  }, [activeMaze.id, activeMaze.parMoves, saveData.mazes]);
+  }, [activeMaze.id, activeMaze.parMoves]);
 
   // Initialize or update Engine when maze or canvas changes
   useEffect(() => {
